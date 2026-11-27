@@ -37,9 +37,12 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--az2);border-colo
 .linha>button{flex:none}
 .linha.v{flex-wrap:wrap}
 .linha.v input{flex:1 1 120px}
-.linha.f input[type=date]{flex:0 0 140px}
-.linha.f input[type=time]{flex:0 0 105px}
-.linha.f textarea{flex:1 1 200px;min-height:56px}
+.linha.f{flex-wrap:wrap}
+.linha.f input[type=date]{flex:1 1 140px}
+.linha.f input[type=time]{flex:0 0 120px}
+.linha.f>button{order:1}
+.linha.f textarea{flex:1 1 100%;order:2;min-height:90px}
+textarea{overflow:hidden}
 .mais{width:100%;margin:2px 0 6px;background:#fff;color:var(--tx);border:1px solid var(--borda);border-radius:9px;padding:9px;font-weight:600;cursor:pointer;font-size:.95rem}
 .mais.peq{width:auto;margin-right:6px}
 details{margin-top:8px}
@@ -145,6 +148,7 @@ details summary{cursor:pointer;color:var(--az);font-weight:700;font-size:.9rem}
         <div class="full"><label>Ao lado da Linha 3 (opcional)</label><input type="text" id="marca" value="EXERCÍCIO / USO EM TREINAMENTO"></div>
         <div class="full"><label>Linha 4 (opcional)</label><input type="text" id="cab4" value=""></div>
         <div class="full"><label>Operação</label><input type="text" id="oper" value="OPERAÇÃO PANACEIA"></div>
+        <div class="full"><label>Título do documento</label><input type="text" id="titulo" value="RELATÓRIO DE DILIGÊNCIAS"></div>
       </div>
     </section>
 
@@ -243,7 +247,7 @@ var ITENS=['Portaria','Câmeras','Cães','Moradores','Crianças e adolescentes',
 var TIPOS=['Casa','Sobrado','Apartamento','Condomínio','Comércio','Chácara / sítio','Outro'];
 var SIMNAO=['Sim','Não','Não observado'];
 var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-var CAMPOS=['cab1','cab2','cab3','marca','cab4','oper','num','ref','cidade','dataDoc','ini','fim','obj','concl','sNome','sPosto','sFunc'];
+var CAMPOS=['cab1','cab2','cab3','marca','cab4','oper','titulo','num','ref','cidade','dataDoc','ini','fim','obj','concl','sNome','sPosto','sFunc'];
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function opts(l){return '<option value="">—</option>'+l.map(function(x){return '<option>'+esc(x)+'</option>'}).join('')}
@@ -532,7 +536,7 @@ function blocos(o){
   [o.cab1,o.cab2,o.cab3&&o.marca?o.cab3+' – '+o.marca:(o.cab3||o.marca),o.cab4].forEach(function(s){if(s)b.push({k:'c',t:s})});
   b.push({k:'sp'});
   if(o.oper){b.push({k:'l',t:o.oper});b.push({k:'sp'});}
-  b.push({k:'t',t:'RELATÓRIO DE SERVIÇO'});
+  b.push({k:'t',t:(o.titulo||'RELATÓRIO DE DILIGÊNCIAS').toUpperCase()});
   if(o.num)b.push({k:'c',t:'Nº '+o.num});
   b.push({k:'sp'});
   if(o.ref)b.push({k:'kv',a:'Referência: ',t:o.ref});
@@ -693,7 +697,7 @@ function baixarDocx(){
   });
   files.splice(3,0,{name:'word/_rels/document.xml.rels',data:rels+'</Relationships>'});
   var blob=zip(files);
-  var nome='Relatorio_de_Servico'+(o.num?'_'+o.num.replace(/[^\w-]+/g,'-'):'')+'.docx';
+  var nome='Relatorio_de_Diligencias'+(o.num?'_'+o.num.replace(/[^\w-]+/g,'-'):'')+'.docx';
   var a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=nome;
   document.body.appendChild(a);a.click();
@@ -708,6 +712,12 @@ function atualizar(){
   $('doc').innerHTML=h||'<span class="vazio">A prévia aparece aqui.</span>';
   if(jan&&!jan.closed){var d=jan.document.getElementById('doc');if(d)d.innerHTML=h;}
 }
+function autosize(el){
+  if(el.tagName!=='TEXTAREA'||el.offsetParent===null)return;
+  el.style.height='auto';
+  if(el.scrollHeight>20)el.style.height=(el.scrollHeight+2)+'px';
+}
+function autoAll(){[].forEach.call(document.querySelectorAll('#form textarea'),autosize)}
 function agendar(){clearTimeout(tAt);tAt=setTimeout(atualizar,200)}
 function abrirJanela(){
   jan=window.open('','previa_relatorio','width=900,height=1000');
@@ -791,6 +801,7 @@ function preencher(o){
   anexos=(o.anexos||[]).map(function(a){return {src:a.src||'',w:a.w||0,h:a.h||0,desc:a.desc||''}});
   renderAnexos();
   atualizar();
+  autoAll();
 }
 function novo(){
   if(!confirm('Começar um novo relatório? O que está na tela será limpo.'))return;
@@ -805,7 +816,7 @@ novoAlvo();
 renderAnexos();
 CAMPOS.forEach(function(k){DEF[k]=$(k).value});
 
-$('form').addEventListener('input',agendar);
+$('form').addEventListener('input',function(e){autosize(e.target);agendar()});
 $('form').addEventListener('change',agendar);
 
 function addAlvo(){
@@ -830,7 +841,7 @@ $('alvos').addEventListener('click',function(e){
   if(add){
     var l=novaLinha(add);card.querySelector('[data-lista='+add+']').appendChild(l);
     var f=l.querySelector('input,textarea');if(f)f.focus();
-    return;
+    autoAll();return;
   }
   var rf=t.getAttribute('data-rmfoto');
   if(rf){
@@ -841,8 +852,8 @@ $('alvos').addEventListener('click',function(e){
   if(act==='outroAlvo'){addAlvo();return;}
   if(act==='fotoAlvo')card.querySelector('[data-file=foto]').click();
   else if(act==='fotosImovel')card.querySelector('[data-file=imv]').click();
-  else if(act==='ordenar'){ordenarFatos(card);atualizar()}
-  else if(act==='colar'){colarFatos(card);atualizar()}
+  else if(act==='ordenar'){ordenarFatos(card);autoAll();atualizar()}
+  else if(act==='colar'){colarFatos(card);autoAll();atualizar()}
   else if(act==='gps'){
     var inp=card.querySelector('[data-f=loc]');
     if(!navigator.geolocation){toast('Este aparelho não permite obter a localização.',true);return;}
