@@ -174,6 +174,7 @@ details summary{cursor:pointer;color:var(--az);font-weight:700;font-size:.9rem}
     <section class="card">
       <h2>3. Alvos</h2>
       <p class="dica">Cada alvo tem o próprio endereço, família, imóvel e veículos. No relatório o texto segue essa ordem, alvo por alvo.</p>
+      <button class="mais" id="bAddAlvoTopo" type="button" style="margin-bottom:10px">+ Adicionar alvo</button>
       <div id="alvos"></div>
       <button class="mais" id="bAddAlvo" type="button">+ Adicionar alvo</button>
       <label class="inc"><input type="checkbox" id="inclChk" checked> <span>Incluir no relatório as respostas do checklist de cada alvo<br><span class="dica" style="font-weight:400">Só entram as linhas que você responder.</span></span></label>
@@ -278,16 +279,21 @@ var LISTAS={
   celulares:{ph:'Aparelho celular (modelo, IMEI, operadora)'},
   infos:{ph:'Informação adicional',area:1},
   veiculos:{},
+  familiares:{},
   fatos:{}
+};
+var VCAMPOS={
+  veiculos:[['placa','Placa'],['modelo','Marca / modelo'],['cor','Cor'],['obs','Observação']],
+  familiares:[['nome','Nome do familiar ou morador'],['parentesco','Parentesco / relação'],['idade','Idade']]
 };
 function novaLinha(tipo,v){
   var d=document.createElement('div');
   var rm='<button type="button" class="btn peq perigo" data-rem="1">×</button>';
-  if(tipo==='veiculos'){
+  if(VCAMPOS[tipo]){
     v=v||{};
     d.className='linha v';
-    d.innerHTML='<input type="text" data-r="placa" placeholder="Placa"><input type="text" data-r="modelo" placeholder="Marca / modelo"><input type="text" data-r="cor" placeholder="Cor"><input type="text" data-r="obs" placeholder="Observação">'+rm;
-    ['placa','modelo','cor','obs'].forEach(function(k){d.querySelector('[data-r='+k+']').value=v[k]||''});
+    d.innerHTML=VCAMPOS[tipo].map(function(c){return '<input type="text" data-r="'+c[0]+'" placeholder="'+c[1]+'"'+(c[0]==='idade'?' inputmode="numeric" style="max-width:90px"':'')+'>'}).join('')+rm;
+    VCAMPOS[tipo].forEach(function(c){d.querySelector('[data-r='+c[0]+']').value=v[c[0]]||''});
   }else if(tipo==='fatos'){
     v=v||{};
     d.className='linha f';
@@ -304,9 +310,10 @@ function novaLinha(tipo,v){
 function lerLista(card,nome){
   var out=[];
   [].forEach.call(card.querySelector('[data-lista='+nome+']').children,function(l){
-    if(nome==='veiculos'){
-      var o={};['placa','modelo','cor','obs'].forEach(function(k){o[k]=l.querySelector('[data-r='+k+']').value.trim()});
-      if(o.placa||o.modelo||o.cor||o.obs)out.push(o);
+    if(VCAMPOS[nome]){
+      var o={},tem=false;
+      VCAMPOS[nome].forEach(function(c){o[c[0]]=l.querySelector('[data-r='+c[0]+']').value.trim();if(o[c[0]])tem=true});
+      if(tem)out.push(o);
     }else if(nome==='fatos'){
       var f={data:l.querySelector('[data-r=data]').value,hora:l.querySelector('[data-r=hora]').value,texto:l.querySelector('[data-r=texto]').value.trim()};
       if(f.texto||f.hora)out.push(f);
@@ -363,6 +370,7 @@ var ALVO_HTML=
 '<label>Dispositivos celulares</label><div data-lista="celulares"></div><button type="button" class="mais" data-add="celulares">+ Adicionar celular</button>'+
 '<h3 class="st">Família</h3>'+
 '<label>Quantidade de moradores</label><input type="text" data-f="moradores" inputmode="numeric">'+
+'<label style="margin-top:10px">Familiares / moradores</label><div data-lista="familiares"></div><button type="button" class="mais" data-add="familiares">+ Adicionar familiar ou morador</button>'+
 '<h3 class="st">Imóvel</h3>'+
 '<label>Características do imóvel</label><textarea data-f="imovel" style="min-height:120px"></textarea>'+
 '<div class="grid" style="margin-top:10px">'+
@@ -380,7 +388,8 @@ var ALVO_HTML=
 '<h3 class="st">Relato cronológico dos fatos</h3>'+
 '<label>Fatos observados, em ordem de horário</label><div data-lista="fatos"></div>'+
 '<button type="button" class="mais peq" data-add="fatos" style="width:auto">+ Adicionar horário</button><button type="button" class="mais peq" data-act="ordenar" style="width:auto">Ordenar por horário</button>'+
-'<details><summary>Colar vários fatos de uma vez</summary><p class="dica" style="margin-top:6px">Uma linha por fato, começando pelo horário. Ex.: 08:30 Alvo saiu do imóvel.</p><textarea data-colar></textarea><button type="button" class="btn peq" data-act="colar" style="margin-top:6px">Adicionar fatos colados</button></details>';
+'<details><summary>Colar vários fatos de uma vez</summary><p class="dica" style="margin-top:6px">Uma linha por fato, começando pelo horário. Ex.: 08:30 Alvo saiu do imóvel.</p><textarea data-colar></textarea><button type="button" class="btn peq" data-act="colar" style="margin-top:6px">Adicionar fatos colados</button></details>'+
+'<button type="button" class="mais" data-act="outroAlvo" style="margin-top:16px">+ Adicionar outro alvo</button>';
 
 function renderThumbs(card){
   var t=card.querySelector('[data-thumbs=foto]');
@@ -493,6 +502,9 @@ function blocoAlvo(b,a,incl){
   if(a.redes.length)kv(b,'Redes sociais',a.redes.join('; '));
   if(a.celulares.length)kv(b,'Dispositivos celulares',a.celulares.join('; '));
   kv(b,'Quantidade de moradores',a.moradores);
+  lista(b,'Familiares / moradores',a.familiares.map(function(f){
+    return [f.nome,f.parentesco,f.idade?f.idade+(/^\d+$/.test(f.idade)?' anos':''):''].filter(Boolean).join(', ');
+  }));
   kv(b,'Características do imóvel',a.imovel);
   if(incl){
     kv(b,'Tipo de imóvel',a.tipo);
@@ -520,7 +532,7 @@ function blocos(o){
   [o.cab1,o.cab2,o.cab3&&o.marca?o.cab3+' – '+o.marca:(o.cab3||o.marca),o.cab4].forEach(function(s){if(s)b.push({k:'c',t:s})});
   b.push({k:'sp'});
   if(o.oper){b.push({k:'l',t:o.oper});b.push({k:'sp'});}
-  b.push({k:'t',t:'RELATÓRIO DE SERVIÇO – VIGILÂNCIA EM MORADIA'});
+  b.push({k:'t',t:'RELATÓRIO DE SERVIÇO'});
   if(o.num)b.push({k:'c',t:'Nº '+o.num});
   b.push({k:'sp'});
   if(o.ref)b.push({k:'kv',a:'Referência: ',t:o.ref});
@@ -796,7 +808,14 @@ CAMPOS.forEach(function(k){DEF[k]=$(k).value});
 $('form').addEventListener('input',agendar);
 $('form').addEventListener('change',agendar);
 
-$('bAddAlvo').addEventListener('click',function(){novoAlvo();atualizar()});
+function addAlvo(){
+  var n=novoAlvo();atualizar();
+  n.scrollIntoView({behavior:'smooth',block:'start'});
+  n.querySelector('[data-f=nome]').focus({preventScroll:true});
+  toast('Alvo '+$('alvos').querySelectorAll('.alvo').length+' adicionado.');
+}
+$('bAddAlvo').addEventListener('click',addAlvo);
+$('bAddAlvoTopo').addEventListener('click',addAlvo);
 
 $('alvos').addEventListener('click',function(e){
   var t=e.target,card=t.closest('.alvo');
@@ -819,6 +838,7 @@ $('alvos').addEventListener('click',function(e){
     renderThumbs(card);atualizar();return;
   }
   var act=t.getAttribute('data-act');
+  if(act==='outroAlvo'){addAlvo();return;}
   if(act==='fotoAlvo')card.querySelector('[data-file=foto]').click();
   else if(act==='fotosImovel')card.querySelector('[data-file=imv]').click();
   else if(act==='ordenar'){ordenarFatos(card);atualizar()}
